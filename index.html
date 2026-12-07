@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ArrowLab — Per-Arrow Telemetry</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg: #0B1120;
+      --surface: #111827;
+      --surface-2: #1E293B;
+      --border: #334155;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --rose: #F43F5E;
+      --gold: #FACC15;
+      --nav-h: 60px;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+    }
+    .view {
+      display: none;
+      flex: 1 1 auto;
+      height: calc(100dvh - var(--nav-h));
+      overflow: hidden;
+      flex-direction: column;
+    }
+    .view.active {
+      display: flex;
+    }
+    .scroll-pane {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 12px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    /* Bottom Nav */
+    nav.bottom-nav {
+      height: var(--nav-h);
+      flex: 0 0 var(--nav-h);
+      background: #090E1A;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      z-index: 50;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 2px;
+      transition: color 0.15s;
+    }
+    .nav-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke-width: 2;
+    }
+    .nav-btn.active {
+      color: var(--accent);
+    }
+    /* Cards & Controls */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 8px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    input, select {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      width: 100%;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+    .btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #082F49;
+    }
+    .btn-emerald {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #022C22;
+    }
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.15);
+      border-color: var(--rose);
+      color: #FDA4AF;
+    }
+    .seg-toggle {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--accent);
+      color: #082F49;
+    }
+    /* PLOT SCREEN (Zero Scroll, Thumb-Zone Layout) */
+    #view-plot {
+      padding: 8px 10px 6px;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .plot-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: 0 0 auto;
+    }
+    .plot-meta-pill {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .end-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      table-layout: fixed;
+      flex: 0 0 auto;
+    }
+    .end-table th, .end-table td {
+      border: 1px solid var(--border);
+      text-align: center;
+      padding: 5px 2px;
+    }
+    .end-table th {
+      background: var(--surface-2);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .end-table th.bs-tag {
+      color: var(--amber);
+    }
+    .end-table td {
+      font-size: 16px;
+      font-weight: 800;
+      height: 32px;
+      cursor: pointer;
+    }
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 4px;
+      text-align: center;
+      flex: 0 0 auto;
+    }
+    .stat-box .val {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .stat-box .lbl {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    .canvas-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      overflow: hidden;
+    }
+    #plot-canvas {
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+      border-radius: 12px;
+    }
+    /* Magnifier Loupe */
+    #loupe {
+      position: fixed;
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      border: 3px solid var(--accent);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+      pointer-events: none;
+      display: none;
+      z-index: 100;
+      overflow: hidden;
+      background: #0B1120;
+    }
+    #loupe canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    /* Ring-matched Score Pill/Text Colors */
+    .sc-gold { color: #FACC15; }
+    .sc-red { color: #EF4444; }
+    .sc-blue { color: #38BDF8; }
+    .sc-black {
+      color: #090D16;
+      background: #CBD5E1;
+      border-radius: 5px;
+      padding: 0 5px;
+      display: inline-block;
+    }
+    .sc-white { color: #F8FAFC; }
+    .sc-miss { color: #64748B; }
+
+    /* Quiver Chips */
+    .quiver-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .q-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .q-chip.inactive { opacity: 0.45; }
+    .q-chip.bareshaft { border-color: var(--amber); }
+    .q-chip-actions {
+      display: flex;
+      gap: 3px;
+    }
+    .mini-btn {
+      flex: 1;
+      font-size: 10px;
+      padding: 2px 3px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .mini-btn.on { background: var(--emerald); color: #022C22; border-color: var(--emerald); }
+    .mini-btn.bs-on { background: var(--amber); color: #451A03; border-color: var(--amber); }
+
+    /* Leistungszettel Scores Table */
+    .lz-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    table.lz-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: center;
+    }
+    table.lz-table th, table.lz-table td {
+      border: 1px solid var(--border);
+      padding: 6px 4px;
+    }
+    table.lz-table th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    table.lz-table tfoot td {
+      background: var(--surface-2);
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .shaft-sub {
+      font-size: 9px;
+      color: var(--muted);
+      font-weight: 600;
+      margin-left: 2px;
+    }
+
+    /* Analyze Engine Cards */
+    .diag-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--emerald);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .diag-card.warn { border-left-color: var(--amber); }
+    .diag-card.alert { border-left-color: var(--rose); }
+    .diag-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .diag-body {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .info-badge {
+      font-size: 11px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 420px;
+      width: 100%;
+      padding: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0 0 8px 0;
+      color: var(--text);
+    }
+    .modal-text {
+      font-size: 13px;
+      color: #CBD5E1;
+      line-height: 1.5;
+      margin: 0 0 14px 0;
+    }
+    .toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0F172A;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 300;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- TAB 1: SET UP -->
+  <section id="view-setup" class="view">
+    <div class="scroll-pane">
+      <div class="card">
+        <div class="card-title">
+          <span data-i18n="appHeader">ArrowLab Telemetry</span>
+          <div class="seg-toggle" id="lang-toggle">
+            <button class="seg-btn active" data-lang="en">EN</button>
+            <button class="seg-btn" data-lang="de">DE</button>
+          </div>
+        </div>
+        <div class="row-between">
+          <span style="font-size:12px;color:var(--muted)" data-i18n="bridgeHint">BarebowLab URL Sync Ready</span>
+          <button class="btn" id="btn-copy-bridge" data-i18n="copyBridge">Copy Bridge URL</button>
+        </div>
+      </div>
+
+      <!-- Arrow Profile -->
+      <div class="card">
+        <div class="card-title">
+          <span data-i18n="arrowProfile">Arrow Profile</span>
+          <button class="btn" id="btn-new-profile" data-i18n="newProfile">+ New</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <label class="field">
+            <span data-i18n="activeProfile">Active Set</span>
+            <select id="sel-profile"></select>
+          </label>
+          <label class="field">
+            <span data-i18n="shaftOd">Shaft OD (mm)</span>
+            <input type="number" step="0.05" min="3.0" max="11.0" id="inp-od" />
+          </label>
+        </div>
+        <div class="grid-3">
+          <label class="field">
+            <span data-i18n="profileName">Name</span>
+            <input type="text" id="inp-prof-name" />
+          </label>
+          <label class="field">
+            <span data-i18n="spinePoint">Spine / Point</span>
+            <input type="text" id="inp-spine" placeholder="400 / 120gr" />
+          </label>
+          <label class="field">
+            <span data-i18n="shaftCount">Shafts</span>
+            <input type="number" min="3" max="24" id="inp-count" />
+          </label>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn btn-primary" style="flex:1" id="btn-save-profile" data-i18n="saveProfile">Save Profile</button>
+          <button class="btn btn-danger" id="btn-del-profile" data-i18n="delete">Delete</button>
+        </div>
+      </div>
+
+      <!-- Target Face & Distance -->
+      <div class="card">
+        <div class="card-title" data-i18n="targetSetup">Target Face & Distance</div>
+        <div class="grid-2">
+          <label class="field">
+            <span data-i18n="waFace">WA Target Face</span>
+            <select id="sel-face">
+              <option value="40cm">WA 40cm Single</option>
+              <option value="v3spot">WA 40cm Vertical 3-Spot</option>
+              <option value="vegas">Vegas 3-Spot (40cm)</option>
+              <option value="60cm">WA 60cm Single</option>
+              <option value="80cm">WA 80cm Single</option>
+              <option value="122cm">WA 122cm Single</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="distance">Distance (m)</span>
+            <input type="number" min="3" max="90" id="inp-distance" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Active Session -->
+      <div class="card">
+        <div class="card-title">
+          <span data-i18n="activeSession">Active Session</span>
+          <button class="btn btn-emerald" id="btn-new-session" data-i18n="startSession">+ New Session</button>
+        </div>
+        <div class="grid-2" style="align-items:end;">
+          <label class="field">
+            <span data-i18n="sessionSelect">Session</span>
+            <select id="sel-session"></select>
+          </label>
+          <label class="row" style="background:var(--surface-2);padding:8px 10px;border-radius:8px;border:1px solid var(--border);cursor:pointer;">
+            <input type="checkbox" id="chk-warmup" style="width:auto;margin:0;" />
+            <span style="font-size:12px;font-weight:700;" data-i18n="warmupFlag">Warm-Up / Sighter End</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Quiver Shaft Matrix -->
+      <div class="card">
+        <div class="card-title">
+          <span data-i18n="quiverMatrix">Quiver Shafts (Active / Bareshaft / Reset)</span>
+        </div>
+        <div class="quiver-grid" id="quiver-grid"></div>
+      </div>
+
+      <!-- Data Export & Danger Zone -->
+      <div class="card">
+        <div class="card-title" data-i18n="dataManage">Data & Backup</div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <button class="btn" id="btn-export-csv" data-i18n="exportCsv">Export CSV (;)</button>
+          <button class="btn" id="btn-export-json" data-i18n="exportJson">Backup JSON</button>
+        </div>
+        <button class="btn btn-danger" style="width:100%" id="btn-reset-all" data-i18n="resetAllBtn">Reset All Shooting Data</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: PLOT (Default Active, 100dvh Zero Scroll) -->
+  <section id="view-plot" class="view active">
+    <div class="plot-top-bar">
+      <div class="seg-toggle" id="end-size-toggle">
+        <button class="seg-btn active" data-size="3" data-i18n="arrows3">3 Arrows</button>
+        <button class="seg-btn" data-size="6" data-i18n="arrows6">6 Arrows</button>
+      </div>
+      <span class="plot-meta-pill" id="plot-meta-label">WA 40cm · 18m</span>
+      <button class="btn btn-emerald" id="btn-next-end" data-i18n="nextEnd">Next End →</button>
+    </div>
+
+    <table class="end-table" id="end-table">
+      <thead><tr id="end-table-hdr"></tr></thead>
+      <tbody><tr id="end-table-scores"></tr></tbody>
+    </table>
+
+    <div class="stats-strip">
+      <div class="stat-box"><div class="val" id="st-score">0</div><div class="lbl" data-i18n="stScore">Score</div></div>
+      <div class="stat-box"><div class="val" id="st-avg">0.0</div><div class="lbl" data-i18n="stAvg">Avg</div></div>
+      <div class="stat-box"><div class="val" id="st-xs">0</div><div class="lbl">Xs</div></div>
+      <div class="stat-box"><div class="val" id="st-10s">0</div><div class="lbl">10s</div></div>
+      <div class="stat-box"><div class="val" id="st-9s">0</div><div class="lbl">9s</div></div>
+      <div class="stat-box"><div class="val" id="st-arrows">0</div><div class="lbl" data-i18n="stArrows">Arrows</div></div>
+    </div>
+
+    <div class="canvas-stage" id="canvas-stage">
+      <canvas id="plot-canvas"></canvas>
+    </div>
+  </section>
+
+  <!-- TAB 3: SCORES (Leistungszettel) -->
+  <section id="view-scores" class="view">
+    <div class="scroll-pane">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <div style="font-weight:800;font-size:15px;" data-i18n="scorecardTitle">Scorecard (Leistungszettel)</div>
+            <div style="font-size:11px;color:var(--muted);" id="sc-subtitle">WA 40cm · 18m</div>
+          </div>
+          <button class="btn btn-primary" id="btn-scores-new-sheet" data-i18n="newSheet">+ New Sheet</button>
+        </div>
+      </div>
+
+      <div class="lz-wrap">
+        <table class="lz-table" id="lz-table">
+          <thead id="lz-thead"></thead>
+          <tbody id="lz-tbody"></tbody>
+          <tfoot id="lz-tfoot"></tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ANALYZE -->
+  <section id="view-analyze" class="view">
+    <div class="scroll-pane">
+      <div class="card">
+        <div class="card-title">
+          <span data-i18n="telemetryFilter">Telemetry Filter</span>
+          <button class="btn" id="btn-coach-card" data-i18n="coachCard">Coach PNG</button>
+        </div>
+        <div class="grid-3">
+          <label class="field">
+            <span data-i18n="scope">Scope</span>
+            <select id="an-scope">
+              <option value="session" data-i18n="currentSess">Current Session</option>
+              <option value="all" data-i18n="allMatching">All Matching</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="shaftFilter">Shaft #</span>
+            <select id="an-shaft"></select>
+          </label>
+          <label class="field">
+            <span data-i18n="caliberSim">Caliber Sim</span>
+            <select id="an-caliber">
+              <option value="actual">Actual OD</option>
+              <option value="8.95">8.95 mm (Fat)</option>
+              <option value="5.20">5.20 mm (Micro)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;align-items:center;">
+        <canvas id="analyze-canvas" width="280" height="280" style="max-width:100%;border-radius:10px;"></canvas>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px;" id="an-summary-line">0 arrows plotted</div>
+      </div>
+
+      <div id="bareshaft-banner" class="card" style="display:none;border-color:var(--amber);"></div>
+
+      <!-- 4 Diagnostic Engines (Tap for plain-language popup) -->
+      <div style="font-size:11px;color:var(--muted);font-weight:700;padding:0 2px;" data-i18n="tapExplain">Tap any diagnostic card for a plain-language explanation:</div>
+      <div id="diag-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: OPTIMIZER -->
+  <section id="view-optimizer" class="view">
+    <div class="scroll-pane">
+      <div class="card">
+        <div class="card-title" data-i18n="optTitle">Auto Quiver Optimizer</div>
+        <div class="grid-2">
+          <label class="field">
+            <span data-i18n="tourneySetSize">Tournament Set (k)</span>
+            <select id="opt-k">
+              <option value="3">3 Shafts</option>
+              <option value="4">4 Shafts</option>
+              <option value="6" selected>6 Shafts</option>
+              <option value="8">8 Shafts</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="minEnds">Min Ends / Shaft</span>
+            <select id="opt-min-ends">
+              <option value="2">2 Ends</option>
+              <option value="3" selected>3 Ends</option>
+              <option value="5">5 Ends</option>
+              <option value="8">8 Ends</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div id="opt-results" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </section>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-btn" data-tab="setup">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span data-i18n="navSetup">Set Up</span>
+    </button>
+    <button class="nav-btn active" data-tab="plot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      <span data-i18n="navPlot">Plot</span>
+    </button>
+    <button class="nav-btn" data-tab="scores">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      <span data-i18n="navScores">Scores</span>
+    </button>
+    <button class="nav-btn" data-tab="analyze">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span data-i18n="navAnalyze">Analyze</span>
+    </button>
+    <button class="nav-btn" data-tab="optimizer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <span data-i18n="navOptimizer">Optimizer</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Loupe Overlay -->
+<div id="loupe"><canvas id="loupe-canvas" width="124" height="124"></canvas></div>
+
+<!-- Universal Modal (Reset Warning & Diagnostic Plain-Language Explanations) -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal-box">
+    <h3 class="modal-title" id="modal-title">Title</h3>
+    <p class="modal-text" id="modal-text">Body</p>
+    <div class="row" style="justify-content:flex-end;" id="modal-actions"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'arrowlab_state_v1';
+
+  const I18N = {
+    en: {
+      navSetup: 'Set Up', navPlot: 'Plot', navScores: 'Scores', navAnalyze: 'Analyze', navOptimizer: 'Optimizer',
+      appHeader: 'ArrowLab Telemetry', bridgeHint: 'BarebowLab URL Sync Ready', copyBridge: 'Copy Bridge URL',
+      arrowProfile: 'Arrow Profile', newProfile: '+ New', activeProfile: 'Active Set', shaftOd: 'Shaft OD (mm)',
+      profileName: 'Name', spinePoint: 'Spine / Point', shaftCount: 'Shafts', saveProfile: 'Save Profile', delete: 'Delete',
+      targetSetup: 'Target Face & Distance', waFace: 'WA Target Face', distance: 'Distance (m)',
+      activeSession: 'Active Session', startSession: '+ New Session', sessionSelect: 'Session', warmupFlag: 'Warm-Up / Sighter End',
+      quiverMatrix: 'Quiver Shafts (Active / Bareshaft / Reset)', dataManage: 'Data & Backup',
+      exportCsv: 'Export CSV (;)', exportJson: 'Backup JSON', resetAllBtn: 'Reset All Shooting Data',
+      arrows3: '3 Arrows', arrows6: '6 Arrows', nextEnd: 'Next End →',
+      stScore: 'Score', stAvg: 'Avg', stArrows: 'Arrows',
+      scorecardTitle: 'Scorecard (Leistungszettel)', newSheet: '+ New Sheet',
+      lzArrow: 'Arrows', lzRing: 'Ring', lzSub: 'Subtotal', lzTotal: 'Total',
+      telemetryFilter: 'Telemetry Filter', coachCard: 'Coach PNG', scope: 'Scope',
+      currentSess: 'Current Session', allMatching: 'All Matching', shaftFilter: 'Shaft #', caliberSim: 'Caliber Sim',
+      tapExplain: 'Tap any diagnostic card for a plain-language explanation:',
+      optTitle: 'Auto Quiver Optimizer', tourneySetSize: 'Tournament Set (k)', minEnds: 'Min Ends / Shaft',
+      resetWarnTitle: 'Reset All Shooting Data?',
+      resetWarnBody: 'This will permanently erase all logged ends, arrow coordinates, and session scorecards across all sessions. Your arrow profiles will be kept. This cannot be undone.',
+      cancel: 'Cancel', confirmReset: 'Yes, Erase Data', close: 'Got it',
+      d1Title: '1. Per-Shaft Outlier Engine',
+      d1Explain: 'In simple terms: Even if an arrow still lands in the 9-ring, this check tracks whether one specific numbered shaft consistently hits further away from your group center than the rest—and in which clock direction. That usually points to an unbalanced point weight (e.g., after grinding), a loose insert, a cracked nock, or a damaged vane.',
+      d2Title: '2. Group Shape & Split Detector',
+      d2Explain: 'In simple terms: Instead of just measuring group size, this checks the shape of your group. A wide horizontal spread points to plunger tension or release pluck; vertical stringing points to string-walk crawl or breathing inconsistency; two separate tight clusters (a bimodal split) mean the arrow is intermittently grazing your rest or plunger.',
+      d3Title: '3. Shot-Sequence Drift (1st vs Last Arrow)',
+      d3Explain: 'In simple terms: This ignores arrow numbers and compares your 1st arrow of every end against your 2nd and 3rd (or 6th). If your 1st arrow prints high, you are holding extra tension on the opening shot. If your final arrow drops low-left, bow-shoulder fatigue or rushing the shot clock is creeping in.',
+      d4Title: '4. Rolling Centroid Walk (Equipment Creep)',
+      d4Explain: 'In simple terms: This tracks the moving center of your last 5 ends. If your entire group slowly walks across the target over 20–30 arrows without you changing your aim, check for a slipping nocking point, string stretch, or a gradually dropping anchor.'
+    },
+    de: {
+      navSetup: 'Setup', navPlot: 'Treffer', navScores: 'Zettel', navAnalyze: 'Analyse', navOptimizer: 'Auswahl',
+      appHeader: 'ArrowLab Telemetrie', bridgeHint: 'BarebowLab URL-Brücke bereit', copyBridge: 'Brücken-URL kopieren',
+      arrowProfile: 'Pfeil-Profil', newProfile: '+ Neu', activeProfile: 'Aktiver Satz', shaftOd: 'Schaft-Ø (mm)',
+      profileName: 'Name', spinePoint: 'Spine / Spitze', shaftCount: 'Pfeile', saveProfile: 'Speichern', delete: 'Löschen',
+      targetSetup: 'Auflage & Entfernung', waFace: 'WA-Auflage', distance: 'Entfernung (m)',
+      activeSession: 'Aktive Einheit', startSession: '+ Neue Einheit', sessionSelect: 'Einheit', warmupFlag: 'Aufwärm- / Probepasse',
+      quiverMatrix: 'Köcher-Pfeile (Aktiv / Rohschaft / Reset)', dataManage: 'Daten & Sicherung',
+      exportCsv: 'CSV Export (;)', exportJson: 'JSON Backup', resetAllBtn: 'Alle Schussdaten zurücksetzen',
+      arrows3: '3 Pfeile', arrows6: '6 Pfeile', nextEnd: 'Nächste Passe →',
+      stScore: 'Ringe', stAvg: 'Schnitt', stArrows: 'Pfeile',
+      scorecardTitle: 'Leistungszettel', newSheet: '+ Neues Blatt',
+      lzArrow: 'Pfeil', lzRing: 'Ring', lzSub: 'Zwischensumme', lzTotal: 'Gesamt',
+      telemetryFilter: 'Telemetrie-Filter', coachCard: 'Trainer PNG', scope: 'Bereich',
+      currentSess: 'Aktuelle Einheit', allMatching: 'Alle passenden', shaftFilter: 'Pfeil #', caliberSim: 'Kaliber-Sim',
+      tapExplain: 'Tippe auf eine Diagnose-Karte für eine einfache Erklärung:',
+      optTitle: 'Auto-Köcher-Optimierer', tourneySetSize: 'Turniersatz (k)', minEnds: 'Min. Passen / Pfeil',
+      resetWarnTitle: 'Alle Schussdaten löschen?',
+      resetWarnBody: 'Alle gespeicherten Passen, Trefferkoordinaten und Leistungszettel werden unwiderruflich gelöscht. Deine Pfeil-Profile bleiben erhalten.',
+      cancel: 'Abbrechen', confirmReset: 'Ja, alles löschen', close: 'Verstanden',
+      d1Title: '1. Einzelpfeil-Ausreißer-Erkennung',
+      d1Explain: 'Einfach erklärt: Selbst wenn ein Pfeil noch in der 9 landet, prüft diese Analyse, ob ein bestimmter nummerierter Schaft dauerhaft weiter vom Gruppenmittelpunkt entfernt einschlägt als die anderen – und in welche Uhrzeit-Richtung. Das deutet meist auf ein ungleiches Spitzengewicht (z. B. nach dem Schleifen), ein lockeres Insert, eine beschädigte Nocke oder eine gelöste Feder hin.',
+      d2Title: '2. Gruppenform & Doppelgruppen-Detektor',
+      d2Explain: 'Einfach erklärt: Hier wird nicht nur die Streuung, sondern die Form deiner Gruppe geprüft. Breite horizontale Streuung deutet auf Button-Spannung oder Ablassfehler hin; vertikale Streuung auf Stringwalking-Abgriff oder Atmung; zwei getrennte Gruppen (bimodal) zeigen intermittierenden Kontakt an Pfeilauflage oder Button.',
+      d3Title: '3. Schussfolge-Drift (1. vs. letzter Pfeil)',
+      d3Explain: 'Einfach erklärt: Hier werden die Pfeilnummern ignoriert und dein jeweils 1. Pfeil einer Passe mit dem 2. und 3. (oder 6.) verglichen. Sitzt der 1. Pfeil hoch, hältst du beim ersten Schuss zu viel Spannung. Fällt der letzte Pfeil nach links-unten, lässt die Schulterspannung nach oder du wirst hektisch.',
+      d4Title: '4. Gleitende Treffpunkt-Wanderung',
+      d4Explain: 'Einfach erklärt: Verfolgt den gleitenden Mittelpunkt deiner letzten 5 Passen. Wandert die gesamte Gruppe über 20–30 Pfeile langsam aus der Mitte, obwohl du gleich zielst, solltest du Nockpunkt, Sehnendehnung oder einen absinkenden Anker prüfen.'
+    }
+  };
+
+  const WA_FACES = {
+    '40cm':  { name: 'WA 40cm Single', diaMm: 400, defaultDist: 18, type: 'single', minRing: 1 },
+    'v3spot':{ name: 'WA 40cm Vertical 3-Spot', diaMm: 400, defaultDist: 18, type: 'v3', minRing: 6 },
+    'vegas': { name: 'Vegas 3-Spot (40cm)', diaMm: 400, defaultDist: 18, type: 'vegas', minRing: 6 },
+    '60cm':  { name: 'WA 60cm Single', diaMm: 600, defaultDist: 25, type: 'single', minRing: 1 },
+    '80cm':  { name: 'WA 80cm Single', diaMm: 800, defaultDist: 50, type: 'single', minRing: 1 },
+    '122cm': { name: 'WA 122cm Single', diaMm: 1220, defaultDist: 50, type: 'single', minRing: 1 }
+  };
+
+  function defaultState() {
+    const today = new Date().toISOString().slice(0, 10);
+    const profId = 'prof_bruxx_400';
+    const sessId = 'sess_' + Date.now();
+    return {
+      lang: 'en',
+      activeTab: 'plot',
+      endSize: 3,
+      activeProfileId: profId,
+      activeSessionId: sessId,
+      faceKey: '40cm',
+      distanceM: 18,
+      warmupNext: false,
+      queueIndex: 0,
+      currentEndSlots: [1, 2, 3],
+      currentEndShots: [null, null, null],
+      profiles: [
+        {
+          id: profId,
+          name: 'Skylon Bruxx 400',
+          odMm: 8.95,
+          spine: '400 / 150gr',
+          count: 12,
+          shafts: Array.from({ length: 12 }, (_, i) => ({
+            num: i + 1,
+            active: true,
+            bareshaft: false,
+            resetAfterEnd: 0
+          }))
+        }
+      ],
+      sessions: [
+        {
+          id: sessId,
+          title: `${today} Training`,
+          date: today,
+          profileId: profId,
+          faceKey: '40cm',
+          distanceM: 18,
+          ends: []
+        }
+      ]
+    };
+  }
+
+  let state = loadState();
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.profiles && parsed.sessions) return parsed;
+      }
+    } catch (e) {}
+    return defaultState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  // Parse BarebowLab URL Bridge parameters if present
+  function checkUrlBridge() {
+    const params = new URLSearchParams(window.location.search);
+    const name = params.get('name');
+    const od = parseFloat(params.get('od'));
+    const count = parseInt(params.get('count'), 10);
+    if (name && !isNaN(od)) {
+      const existing = state.profiles.find(p => p.name.toLowerCase() === name.toLowerCase());
+      const shaftCount = (!isNaN(count) && count >= 3 && count <= 24) ? count : 12;
+      const spine = [params.get('spine'), params.get('point')].filter(Boolean).join(' / ') || 'Custom';
+      if (existing) {
+        existing.odMm = od;
+        existing.spine = spine;
+        state.activeProfileId = existing.id;
+      } else {
+        const id = 'prof_' + Date.now();
+        state.profiles.push({
+          id,
+          name,
+          odMm: od,
+          spine,
+          count: shaftCount,
+          shafts: Array.from({ length: shaftCount }, (_, i) => ({
+            num: i + 1,
+            active: true,
+            bareshaft: false,
+            resetAfterEnd: 0
+          }))
+        });
+        state.activeProfileId = id;
+      }
+      saveState();
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setTimeout(() => showToast(`Imported "${name}" (${od}mm)`), 300);
+    }
+  }
+
+  function getActiveProfile() {
+    return state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0];
+  }
+
+  function getActiveSession() {
+    let s = state.sessions.find(x => x.id === state.activeSessionId);
+    if (!s) {
+      s = state.sessions[0];
+      state.activeSessionId = s.id;
+    }
+    return s;
+  }
+
+  function t(key) {
+    return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+  }
+
+  function applyTranslations() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      el.textContent = t(k);
+    });
+    document.querySelectorAll('#lang-toggle .seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.lang === state.lang);
+    });
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  // Scoring Engine (True-caliber outer-edge line cutter)
+  function scoreShot(xMm, yMm, faceKey, odMm) {
+    const face = WA_FACES[faceKey] || WA_FACES['40cm'];
+    const r = Math.hypot(xMm, yMm);
+    const effectiveR = Math.max(0, r - (odMm / 2));
+    const ringWidth = (face.diaMm / 2) / 10; // 10 rings across radius
+    const xRingR = ringWidth * 0.5;
+
+    if (effectiveR <= xRingR) return { label: 'X', val: 10, isX: true };
+    const ringIdx = Math.floor(effectiveR / ringWidth);
+    const val = 10 - ringIdx;
+    if (val < face.minRing || val < 1) return { label: 'M', val: 0, isX: false };
+    return { label: String(val), val, isX: false };
+  }
+
+  function scoreColorClass(label) {
+    if (label === 'X' || label === '10' || label === '9') return 'sc-gold';
+    if (label === '8' || label === '7') return 'sc-red';
+    if (label === '6' || label === '5') return 'sc-blue';
+    if (label === '4' || label === '3') return 'sc-black';
+    if (label === '2' || label === '1') return 'sc-white';
+    return 'sc-miss';
+  }
+
+  // Quiver Queue Management
+  function syncCurrentSlots(resetQueue = false) {
+    const prof = getActiveProfile();
+    const activeNums = prof.shafts.filter(s => s.active).map(s => s.num);
+    const pool = activeNums.length ? activeNums : prof.shafts.map(s => s.num);
+    if (resetQueue) state.queueIndex = 0;
+
+    const newSlots = [];
+    for (let i = 0; i < state.endSize; i++) {
+      newSlots.push(pool[(state.queueIndex + i) % pool.length]);
+    }
+    state.currentEndSlots = newSlots;
+    const oldShots = state.currentEndShots || [];
+    state.currentEndShots = Array.from({ length: state.endSize }, (_, i) => oldShots[i] || null);
+  }
+
+  // Target Geometry & Canvas Rendering
+  function getSpotCenters(faceKey, canvasSize) {
+    const pad = canvasSize * 0.05;
+    const usable = canvasSize - pad * 2;
+    if (faceKey === 'v3spot') {
+      const r = usable / 6.3;
+      return [
+        { id: 0, cx: canvasSize / 2, cy: pad + r * 1.05, r },
+        { id: 1, cx: canvasSize / 2, cy: canvasSize / 2, r },
+        { id: 2, cx: canvasSize - pad - r * 1.05, cy: canvasSize - pad - r * 1.05, r: 0 } // placeholder replaced below
+      ].map((s, idx) => {
+        const sr = usable / 6.4;
+        const gap = usable / 3;
+        return { id: idx, cx: canvasSize / 2, cy: pad + gap * (idx + 0.5), r: sr };
+      });
+    }
+    if (faceKey === 'vegas') {
+      const sr = usable * 0.22;
+      return [
+        { id: 0, cx: canvasSize / 2, cy: pad + sr * 1.15, r: sr },
+        { id: 1, cx: pad + sr * 1.15, cy: canvasSize - pad - sr * 1.15, r: sr },
+        { id: 2, cx: canvasSize - pad - sr * 1.15, cy: canvasSize - pad - sr * 1.15, r: sr }
+      ];
+    }
+    return [{ id: 0, cx: canvasSize / 2, cy: canvasSize / 2, r: usable / 2 }];
+  }
+
+  function drawTargetFace(ctx, size, faceKey, shots, odMm, highlightSpot = null) {
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(0, 0, size, size, 12);
+    ctx.fill();
+
+    const face = WA_FACES[faceKey] || WA_FACES['40cm'];
+    const spots = getSpotCenters(faceKey, size);
+    const fullRadiusMm = face.diaMm / 2;
+    const minRing = face.minRing; // 1 for full face, 6 for 3-spot
+
+    const ringColors = [
+      { ring: 1, fill: '#F8FAFC', stroke: '#94A3B8' },
+      { ring: 2, fill: '#F8FAFC', stroke: '#94A3B8' },
+      { ring: 3, fill: '#1E293B', stroke: '#475569' },
+      { ring: 4, fill: '#1E293B', stroke: '#475569' },
+      { ring: 5, fill: '#38BDF8', stroke: '#0284C7' },
+      { ring: 6, fill: '#38BDF8', stroke: '#0284C7' },
+      { ring: 7, fill: '#EF4444', stroke: '#B91C1C' },
+      { ring: 8, fill: '#EF4444', stroke: '#B91C1C' },
+      { ring: 9, fill: '#FACC15', stroke: '#CA8A04' },
+      { ring: 10, fill: '#FACC15', stroke: '#CA8A04' }
+    ];
+
+    spots.forEach(sp => {
+      // Scale factor: spot radius corresponds to ring 1..10 (full) or ring 6..10 (5 rings)
+      const visibleRings = 11 - minRing; // 10 or 5
+      const ringPx = sp.r / visibleRings;
+
+      for (let rNum = minRing; rNum <= 10; rNum++) {
+        const rc = ringColors[rNum - 1];
+        const rad = (11 - rNum) * ringPx;
+        ctx.beginPath();
+        ctx.arc(sp.cx, sp.cy, rad, 0, Math.PI * 2);
+        ctx.fillStyle = rc.fill;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = rc.stroke;
+        ctx.stroke();
+      }
+      // Inner X ring
+      ctx.beginPath();
+      ctx.arc(sp.cx, sp.cy, ringPx * 0.5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(15,23,42,0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Center pin cross
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sp.cx - 3, sp.cy); ctx.lineTo(sp.cx + 3, sp.cy);
+      ctx.moveTo(sp.cx, sp.cy - 3); ctx.lineTo(sp.cx, sp.cy + 3);
+      ctx.stroke();
+
+      if (highlightSpot === sp.id && spots.length > 1) {
+        ctx.beginPath();
+        ctx.arc(sp.cx, sp.cy, sp.r + 3, 0, Math.PI * 2);
+        ctx.strokeStyle = '#10B981';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    });
+
+    // Draw logged shots
+    shots.forEach(sh => {
+      if (!sh) return;
+      const sp = spots[sh.spot || 0] || spots[0];
+      const visibleRings = 11 - minRing;
+      const visibleRadiusMm = fullRadiusMm * (visibleRings / 10);
+      const pxPerMm = sp.r / visibleRadiusMm;
+
+      const px = sp.cx + sh.xMm * pxPerMm;
+      const py = sp.cy + sh.yMm * pxPerMm;
+      const holeR = Math.max(3.5, (odMm / 2) * pxPerMm);
+
+      ctx.beginPath();
+      ctx.arc(px, py, holeR, 0, Math.PI * 2);
+      ctx.fillStyle = '#090D16';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = sh.highlight ? '#F43F5E' : '#10B981';
+      ctx.stroke();
+
+      if (sh.shaft) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(sh.shaft), px, py - holeR - 6);
+      }
+    });
+  }
+
+  // Plot Canvas & Target-Only Magnifier Loupe
+  const plotCanvas = document.getElementById('plot-canvas');
+  const plotCtx = plotCanvas.getContext('2d');
+  const loupeEl = document.getElementById('loupe');
+  const loupeCanvas = document.getElementById('loupe-canvas');
+  const loupeCtx = loupeCanvas.getContext('2d');
+  let activePointerId = null;
+  let lastValidCoord = null;
+
+  function resizePlotCanvas() {
+    const stage = document.getElementById('canvas-stage');
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const size = Math.floor(Math.min(rect.width, rect.height));
+    if (size <= 20) return;
+    const dpr = window.devicePixelRatio || 1;
+    plotCanvas.style.width = size + 'px';
+    plotCanvas.style.height = size + 'px';
+    plotCanvas.width = Math.floor(size * dpr);
+    plotCanvas.height = Math.floor(size * dpr);
+    plotCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    renderPlotView();
+  }
+
+  function clientToTargetMm(clientX, clientY) {
+    const rect = plotCanvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
+
+    const size = rect.width;
+    const face = WA_FACES[state.faceKey] || WA_FACES['40cm'];
+    const spots = getSpotCenters(state.faceKey, size);
+    // Find nearest spot
+    let bestSpot = spots[0];
+    let bestD = Infinity;
+    spots.forEach(sp => {
+      const d = Math.hypot(x - sp.cx, y - sp.cy);
+      if (d < bestD) { bestD = d; bestSpot = sp; }
+    });
+
+    const visibleRings = 11 - face.minRing;
+    const visibleRadiusMm = (face.diaMm / 2) * (visibleRings / 10);
+    const pxPerMm = bestSpot.r / visibleRadiusMm;
+
+    return {
+      xMm: (x - bestSpot.cx) / pxPerMm,
+      yMm: (y - bestSpot.cy) / pxPerMm,
+      spot: bestSpot.id,
+      canvasX: x,
+      canvasY: y,
+      canvasSize: size
+    };
+  }
+
+  function updateLoupe(clientX, clientY, coord) {
+    if (!coord) {
+      loupeEl.style.display = 'none';
+      return;
+    }
+    loupeEl.style.display = 'block';
+    const lx = Math.max(8, Math.min(window.innerWidth - 132, clientX - 62));
+    const ly = Math.max(8, clientY - 148);
+    loupeEl.style.left = lx + 'px';
+    loupeEl.style.top = ly + 'px';
+
+    const dpr = window.devicePixelRatio || 1;
+    const zoom = 2.8;
+    const srcSize = (124 / zoom) * dpr;
+    const sx = coord.canvasX * dpr - srcSize / 2;
+    const sy = coord.canvasY * dpr - srcSize / 2;
+
+    loupeCtx.clearRect(0, 0, 124, 124);
+    loupeCtx.fillStyle = '#0B1120';
+    loupeCtx.fillRect(0, 0, 124, 124);
+    loupeCtx.drawImage(plotCanvas, sx, sy, srcSize, srcSize, 0, 0, 124, 124);
+
+    // Crosshair
+    loupeCtx.strokeStyle = '#38BDF8';
+    loupeCtx.lineWidth = 1.5;
+    loupeCtx.beginPath();
+    loupeCtx.moveTo(62, 46); loupeCtx.lineTo(62, 78);
+    loupeCtx.moveTo(46, 62); loupeCtx.lineTo(78, 62);
+    loupeCtx.stroke();
+  }
+
+  plotCanvas.addEventListener('pointerdown', e => {
+    if (activePointerId !== null) return;
+    const coord = clientToTargetMm(e.clientX, e.clientY);
+    if (!coord) return;
+    activePointerId = e.pointerId;
+    lastValidCoord = coord;
+    plotCanvas.setPointerCapture(e.pointerId);
+    updateLoupe(e.clientX, e.clientY, coord);
+  });
+
+  plotCanvas.addEventListener('pointermove', e => {
+    if (e.pointerId !== activePointerId) return;
+    const coord = clientToTargetMm(e.clientX, e.clientY);
+    if (!coord) {
+      // Finger dragged outside target canvas -> hide loupe & cancel placement
+      lastValidCoord = null;
+      loupeEl.style.display = 'none';
+      return;
+    }
+    lastValidCoord = coord;
+    updateLoupe(e.clientX, e.clientY, coord);
+  });
+
+  function finishPointer(e, commit) {
+    if (e.pointerId !== activePointerId) return;
+    activePointerId = null;
+    loupeEl.style.display = 'none';
+    if (commit && lastValidCoord) {
+      recordShotAt(lastValidCoord);
+    }
+    lastValidCoord = null;
+  }
+
+  plotCanvas.addEventListener('pointerup', e => finishPointer(e, true));
+  plotCanvas.addEventListener('pointercancel', e => finishPointer(e, false));
+
+  function recordShotAt(coord) {
+    let slotIdx = state.currentEndShots.findIndex(s => s === null);
+    if (slotIdx === -1) {
+      // Overwrite last slot if full
+      slotIdx = state.endSize - 1;
+    }
+    const prof = getActiveProfile();
+    const shaftNum = state.currentEndSlots[slotIdx];
+    const scored = scoreShot(coord.xMm, coord.yMm, state.faceKey, prof.odMm);
+
+    state.currentEndShots[slotIdx] = {
+      shaft: shaftNum,
+      xMm: Number(coord.xMm.toFixed(2)),
+      yMm: Number(coord.yMm.toFixed(2)),
+      spot: coord.spot,
+      score: scored.val,
+      label: scored.label,
+      isX: scored.isX
+    };
+    saveState();
+    renderPlotView();
+  }
+
+  function renderPlotView() {
+    const prof = getActiveProfile();
+    const sess = getActiveSession();
+    const face = WA_FACES[state.faceKey] || WA_FACES['40cm'];
+
+    document.getElementById('plot-meta-label').textContent = `${face.name.replace('WA ', '')} · ${state.distanceM}m`;
+    document.querySelectorAll('#end-size-toggle .seg-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.size) === state.endSize);
+    });
+
+    // End table headers & scores
+    const hdrRow = document.getElementById('end-table-hdr');
+    const scRow = document.getElementById('end-table-scores');
+    hdrRow.innerHTML = '';
+    scRow.innerHTML = '';
+
+    for (let i = 0; i < state.endSize; i++) {
+      const shNum = state.currentEndSlots[i];
+      const shObj = prof.shafts.find(s => s.num === shNum);
+      const th = document.createElement('th');
+      th.textContent = `#${shNum}${shObj && shObj.bareshaft ? ' BS' : ''}`;
+      if (shObj && shObj.bareshaft) th.classList.add('bs-tag');
+      th.title = 'Tap to cycle shaft number';
+      th.onclick = () => {
+        const pool = prof.shafts.map(s => s.num);
+        const nextIdx = (pool.indexOf(shNum) + 1) % pool.length;
+        state.currentEndSlots[i] = pool[nextIdx];
+        if (state.currentEndShots[i]) {
+          state.currentEndShots[i].shaft = pool[nextIdx];
+        }
+        saveState();
+        renderPlotView();
+      };
+      hdrRow.appendChild(th);
+
+      const td = document.createElement('td');
+      const shot = state.currentEndShots[i];
+      if (shot) {
+        const span = document.createElement('span');
+        span.className = scoreColorClass(shot.label);
+        span.textContent = shot.label;
+        td.appendChild(span);
+        td.onclick = () => {
+          state.currentEndShots[i] = null;
+          saveState();
+          renderPlotView();
+        };
+      } else {
+        td.innerHTML = '<span style="color:#475569;">·</span>';
+      }
+      scRow.appendChild(td);
+    }
+
+    // Live cumulative session stats (including active incomplete end)
+    const allShots = [
+      ...sess.ends.flatMap(e => e.shots),
+      ...state.currentEndShots.filter(Boolean)
+    ];
+    const totalScore = allShots.reduce((a, b) => a + b.score, 0);
+    const totalArrows = allShots.length;
+    const avg = totalArrows ? (totalScore / totalArrows).toFixed(1) : '0.0';
+    const xs = allShots.filter(s => s.isX).length;
+    const tens = allShots.filter(s => s.score === 10).length;
+    const nines = allShots.filter(s => s.score === 9).length;
+
+    document.getElementById('st-score').textContent = totalScore;
+    document.getElementById('st-avg').textContent = avg;
+    document.getElementById('st-xs').textContent = xs;
+    document.getElementById('st-10s').textContent = tens;
+    document.getElementById('st-9s').textContent = nines;
+    document.getElementById('st-arrows').textContent = totalArrows;
+
+    const nextEmpty = state.currentEndShots.findIndex(s => s === null);
+    const size = parseFloat(plotCanvas.style.width) || 260;
+    drawTargetFace(plotCtx, size, state.faceKey, state.currentEndShots, prof.odMm, nextEmpty >= 0 ? nextEmpty % 3 : null);
+  }
+
+  // Next End Button
+  document.getElementById('btn-next-end').addEventListener('click', () => {
+    const filled = state.currentEndShots.filter(Boolean);
+    if (filled.length === 0) {
+      showToast(state.lang === 'de' ? 'Zuerst Treffer antippen' : 'Plot at least 1 arrow first');
+      return;
+    }
+    const sess = getActiveSession();
+    const prof = getActiveProfile();
+    sess.ends.push({
+      endIndex: sess.ends.length + 1,
+      timestamp: Date.now(),
+      warmup: state.warmupNext,
+      endSize: state.endSize,
+      shots: filled
+    });
+    const activePool = prof.shafts.filter(s => s.active);
+    const poolLen = activePool.length || prof.shafts.length;
+    state.queueIndex = (state.queueIndex + state.endSize) % poolLen;
+    state.currentEndShots = Array(state.endSize).fill(null);
+    syncCurrentSlots(false);
+    saveState();
+    renderPlotView();
+    renderScoresView();
+    showToast(state.lang === 'de' ? `Passe #${sess.ends.length} gespeichert` : `End #${sess.ends.length} saved`);
+  });
+
+  // 3 vs 6 Arrow Toggle
+  document.getElementById('end-size-toggle').addEventListener('click', e => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.endSize = Number(btn.dataset.size);
+    syncCurrentSlots(false);
+    saveState();
+    renderPlotView();
+    renderScoresView();
+  });
+
+  // Render Scores (Leistungszettel)
+  function renderScoresView() {
+    const sess = getActiveSession();
+    const face = WA_FACES[sess.faceKey] || WA_FACES[state.faceKey];
+    document.getElementById('sc-subtitle').textContent = `${sess.title} · ${face.name} · ${sess.distanceM}m`;
+
+    const cols = state.endSize;
+    const thead = document.getElementById('lz-thead');
+    const tbody = document.getElementById('lz-tbody');
+    const tfoot = document.getElementById('lz-tfoot');
+
+    let ringHeaders = '';
+    for (let i = 0; i < cols; i++) {
+      ringHeaders += `<th>${t('lzRing')}</th>`;
+    }
+    thead.innerHTML = `<tr><th>${t('lzArrow')}</th>${ringHeaders}<th>${t('lzSub')}</th><th>${t('lzTotal')}</th></tr>`;
+
+    tbody.innerHTML = '';
+    let runningTotal = 0;
+    let totalArrows = 0;
+
+    sess.ends.forEach((end, idx) => {
+      const sorted = [...end.shots].sort((a, b) => (b.score + (b.isX ? 0.5 : 0)) - (a.score + (a.isX ? 0.5 : 0)));
+      const sub = sorted.reduce((acc, s) => acc + s.score, 0);
+      runningTotal += sub;
+      totalArrows += sorted.length;
+
+      let cells = '';
+      for (let c = 0; c < cols; c++) {
+        const sh = sorted[c];
+        if (sh) {
+          cells += `<td><span class="${scoreColorClass(sh.label)}">${sh.label}</span><span class="shaft-sub">#${sh.shaft}</span></td>`;
+        } else {
+          cells += `<td style="color:#475569;">—</td>`;
+        }
+      }
+      const wuBadge = end.warmup ? ' <span style="color:var(--amber);font-size:10px;">WU</span>' : '';
+      tbody.innerHTML += `<tr><td style="font-weight:700;color:var(--muted);">${totalArrows}${wuBadge}</td>${cells}<td style="font-weight:700;">${sub}</td><td style="font-weight:800;color:var(--accent);">${runningTotal}</td></tr>`;
+    });
+
+    if (sess.ends.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${cols + 3}" style="padding:18px;color:var(--muted);">${state.lang === 'de' ? 'Noch keine Passen erfasst.' : 'No completed ends yet. Tap Next End on Plot.'}</td></tr>`;
+    }
+    tfoot.innerHTML = `<tr><td>${totalArrows}</td><td colspan="${cols}"></td><td>—</td><td>${runningTotal}</td></tr>`;
+  }
+
+  // Render Set Up View
+  function renderSetupView() {
+    applyTranslations();
+    const prof = getActiveProfile();
+    const sess = getActiveSession();
+
+    const selProf = document.getElementById('sel-profile');
+    selProf.innerHTML = state.profiles.map(p => `<option value="${p.id}" ${p.id === prof.id ? 'selected' : ''}>${p.name} (${p.odMm}mm)</option>`).join('');
+
+    document.getElementById('inp-prof-name').value = prof.name;
+    document.getElementById('inp-od').value = prof.odMm;
+    document.getElementById('inp-spine').value = prof.spine || '';
+    document.getElementById('inp-count').value = prof.count;
+
+    document.getElementById('sel-face').value = state.faceKey;
+    document.getElementById('inp-distance').value = state.distanceM;
+    document.getElementById('chk-warmup').checked = state.warmupNext;
+
+    const selSess = document.getElementById('sel-session');
+    selSess.innerHTML = state.sessions.map(s => `<option value="${s.id}" ${s.id === sess.id ? 'selected' : ''}>${s.title} (${s.ends.length})</option>`).join('');
+
+    // Quiver Matrix
+    const qGrid = document.getElementById('quiver-grid');
+    qGrid.innerHTML = '';
+    prof.shafts.forEach((sh, idx) => {
+      const card = document.createElement('div');
+      card.className = `q-chip ${sh.active ? '' : 'inactive'} ${sh.bareshaft ? 'bareshaft' : ''}`;
+      card.innerHTML = `
+        <div class="row-between">
+          <strong>#${sh.num}</strong>
+          <span style="font-size:10px;color:var(--muted);">${sh.resetAfterEnd > 0 ? 'R@' + sh.resetAfterEnd : ''}</span>
+        </div>
+        <div class="q-chip-actions">
+          <button class="mini-btn ${sh.active ? 'on' : ''}" data-act="toggle">${sh.active ? 'ON' : 'OFF'}</button>
+          <button class="mini-btn ${sh.bareshaft ? 'bs-on' : ''}" data-act="bs">BS</button>
+          <button class="mini-btn" data-act="rst" title="Reset baseline after repair">RST</button>
+        </div>
+      `;
+      card.querySelector('[data-act="toggle"]').onclick = () => {
+        sh.active = !sh.active;
+        syncCurrentSlots(true);
+        saveState();
+        renderSetupView();
+      };
+      card.querySelector('[data-act="bs"]').onclick = () => {
+        sh.bareshaft = !sh.bareshaft;
+        saveState();
+        renderSetupView();
+      };
+      card.querySelector('[data-act="rst"]').onclick = () => {
+        sh.resetAfterEnd = sess.ends.length;
+        saveState();
+        renderSetupView();
+        showToast(`#${sh.num} baseline reset`);
+      };
+      qGrid.appendChild(card);
+    });
+  }
+
+  // Set Up Event Listeners
+  document.getElementById('lang-toggle').addEventListener('click', e => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.lang = btn.dataset.lang;
+    saveState();
+    renderSetupView();
+    renderScoresView();
+    renderAnalyzeView();
+    renderOptimizerView();
+  });
+
+  document.getElementById('sel-profile').addEventListener('change', e => {
+    state.activeProfileId = e.target.value;
+    syncCurrentSlots(true);
+    saveState();
+    renderSetupView();
+    renderPlotView();
+  });
+
+  document.getElementById('btn-save-profile').addEventListener('click', () => {
+    const prof = getActiveProfile();
+    prof.name = document.getElementById('inp-prof-name').value.trim() || 'Custom Arrows';
+    prof.odMm = Math.max(3, Math.min(12, parseFloat(document.getElementById('inp-od').value) || 6.2));
+    prof.spine = document.getElementById('inp-spine').value.trim();
+    const newCount = Math.max(3, Math.min(24, parseInt(document.getElementById('inp-count').value, 10) || 12));
+    if (newCount !== prof.shafts.length) {
+      prof.count = newCount;
+      prof.shafts = Array.from({ length: newCount }, (_, i) => prof.shafts[i] || {
+        num: i + 1, active: true, bareshaft: false, resetAfterEnd: 0
+      });
+    }
+    syncCurrentSlots(true);
+    saveState();
+    renderSetupView();
+    renderPlotView();
+    showToast(state.lang === 'de' ? 'Profil gespeichert' : 'Profile saved');
+  });
+
+  document.getElementById('btn-new-profile').addEventListener('click', () => {
+    const id = 'prof_' + Date.now();
+    state.profiles.push({
+      id,
+      name: 'New Arrow Set',
+      odMm: 5.2,
+      spine: '350 / 120gr',
+      count: 12,
+      shafts: Array.from({ length: 12 }, (_, i) => ({ num: i + 1, active: true, bareshaft: false, resetAfterEnd: 0 }))
+    });
+    state.activeProfileId = id;
+    syncCurrentSlots(true);
+    saveState();
+    renderSetupView();
+  });
+
+  document.getElementById('btn-del-profile').addEventListener('click', () => {
+    if (state.profiles.length <= 1) {
+      showToast('Keep at least 1 profile');
+      return;
+    }
+    state.profiles = state.profiles.filter(p => p.id !== state.activeProfileId);
+    state.activeProfileId = state.profiles[0].id;
+    syncCurrentSlots(true);
+    saveState();
+    renderSetupView();
+  });
+
+  document.getElementById('sel-face').addEventListener('change', e => {
+    state.faceKey = e.target.value;
+    state.distanceM = WA_FACES[state.faceKey].defaultDist;
+    const sess = getActiveSession();
+    sess.faceKey = state.faceKey;
+    sess.distanceM = state.distanceM;
+    saveState();
+    renderSetupView();
+    renderPlotView();
+  });
+
+  document.getElementById('inp-distance').addEventListener('change', e => {
+    state.distanceM = Math.max(3, Math.min(90, parseInt(e.target.value, 10) || 18));
+    getActiveSession().distanceM = state.distanceM;
+    saveState();
+    renderPlotView();
+  });
+
+  document.getElementById('chk-warmup').addEventListener('change', e => {
+    state.warmupNext = e.target.checked;
+    saveState();
+  });
+
+  function createNewSession() {
+    const today = new Date().toISOString().slice(0, 10);
+    const id = 'sess_' + Date.now();
+    state.sessions.unshift({
+      id,
+      title: `${today} #${state.sessions.length + 1}`,
+      date: today,
+      profileId: state.activeProfileId,
+      faceKey: state.faceKey,
+      distanceM: state.distanceM,
+      ends: []
+    });
+    state.activeSessionId = id;
+    state.currentEndShots = Array(state.endSize).fill(null);
+    syncCurrentSlots(true);
+    saveState();
+    renderSetupView();
+    renderPlotView();
+    renderScoresView();
+    showToast(state.lang === 'de' ? 'Neue Einheit gestartet' : 'New session started');
+  }
+
+  document.getElementById('btn-new-session').addEventListener('click', createNewSession);
+  document.getElementById('btn-scores-new-sheet').addEventListener('click', createNewSession);
+
+  document.getElementById('sel-session').addEventListener('change', e => {
+    state.activeSessionId = e.target.value;
+    const sess = getActiveSession();
+    state.faceKey = sess.faceKey;
+    state.distanceM = sess.distanceM;
+    saveState();
+    renderSetupView();
+    renderPlotView();
+    renderScoresView();
+  });
+
+  document.getElementById('btn-copy-bridge').addEventListener('click', () => {
+    const prof = getActiveProfile();
+    const base = window.location.origin + window.location.pathname;
+    const url = `${base}?name=${encodeURIComponent(prof.name)}&od=${prof.odMm}&count=${prof.count}`;
+    if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+    showToast('Bridge URL copied');
+  });
+
+  // CSV Export (; delimited)
+  document.getElementById('btn-export-csv').addEventListener('click', () => {
+    const sess = getActiveSession();
+    const lines = ['Session;End;WarmUp;Shaft;X_mm;Y_mm;Score;Label'];
+    sess.ends.forEach(end => {
+      end.shots.forEach(s => {
+        lines.push(`${sess.title};${end.endIndex};${end.warmup ? 1 : 0};${s.shaft};${String(s.xMm).replace('.', ',')};${String(s.yMm).replace('.', ',')};${s.score};${s.label}`);
+      });
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ArrowLab_${sess.date}.csv`;
+    a.click();
+  });
+
+  // JSON Backup
+  document.getElementById('btn-export-json').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ArrowLab_Backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  });
+
+  // Modal System
+  function openModal(title, text, buttons) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-text').textContent = text;
+    const act = document.getElementById('modal-actions');
+    act.innerHTML = '';
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = 'btn ' + (b.cls || '');
+      btn.textContent = b.label;
+      btn.onclick = () => {
+        closeModal();
+        if (b.onClick) b.onClick();
+      };
+      act.appendChild(btn);
+    });
+    document.getElementById('modal-backdrop').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('modal-backdrop').classList.remove('open');
+  }
+
+  document.getElementById('modal-backdrop').addEventListener('click', e => {
+    if (e.target.id === 'modal-backdrop') closeModal();
+  });
+
+  // Reset All Shooting Data with Warning Modal
+  document.getElementById('btn-reset-all').addEventListener('click', () => {
+    openModal(t('resetWarnTitle'), t('resetWarnBody'), [
+      { label: t('cancel') },
+      {
+        label: t('confirmReset'),
+        cls: 'btn-danger',
+        onClick: () => {
+          const today = new Date().toISOString().slice(0, 10);
+          const id = 'sess_' + Date.now();
+          state.sessions = [{
+            id,
+            title: `${today} Training`,
+            date: today,
+            profileId: state.activeProfileId,
+            faceKey: state.faceKey,
+            distanceM: state.distanceM,
+            ends: []
+          }];
+          state.activeSessionId = id;
+          state.currentEndShots = Array(state.endSize).fill(null);
+          syncCurrentSlots(true);
+          saveState();
+          renderSetupView();
+          renderPlotView();
+          renderScoresView();
+          showToast(state.lang === 'de' ? 'Alle Schussdaten gelöscht' : 'All shooting data erased');
+        }
+      }
+    ]);
+  });
+
+  // ANALYZE VIEW & 4 ANOMALY ENGINES
+  function getClockDirection(dx, dy) {
+    // dy is positive downwards on canvas
+    const angle = Math.atan2(dx, -dy) * (180 / Math.PI);
+    const deg = (angle + 360) % 360;
+    const hr = Math.round(deg / 30) || 12;
+    return `${hr} o'clock`;
+  }
+
+  function getMatchingShots() {
+    const prof = getActiveProfile();
+    const activeSess = getActiveSession();
+    const scope = document.getElementById('an-scope').value;
+    const targetSessions = scope === 'session'
+      ? [activeSess]
+      : state.sessions.filter(s => s.faceKey === activeSess.faceKey && s.distanceM === activeSess.distanceM);
+
+    const rows = [];
+    targetSessions.forEach(sess => {
+      sess.ends.forEach(end => {
+        if (end.warmup) return;
+        end.shots.forEach((sh, shotOrder) => {
+          const shaftMeta = prof.shafts.find(x => x.num === sh.shaft);
+          if (shaftMeta && end.endIndex <= shaftMeta.resetAfterEnd) return;
+          rows.push({
+            ...sh,
+            shotOrder,
+            endIndex: end.endIndex,
+            isBareshaft: !!(shaftMeta && shaftMeta.bareshaft),
+            faceKey: sess.faceKey
+          });
+        });
+      });
+    });
+    return rows;
+  }
+
+  function renderAnalyzeView() {
+    const prof = getActiveProfile();
+    const shaftSel = document.getElementById('an-shaft');
+    const prevVal = shaftSel.value || 'fletched';
+    shaftSel.innerHTML = `<option value="fletched">All Fletched</option>` +
+      prof.shafts.map(s => `<option value="${s.num}">#${s.num}${s.bareshaft ? ' (BS)' : ''}</option>`).join('');
+    shaftSel.value = prevVal;
+
+    const allRows = getMatchingShots();
+    const fletched = allRows.filter(r => !r.isBareshaft);
+    const bareshafts = allRows.filter(r => r.isBareshaft);
+
+    const displayRows = prevVal === 'fletched'
+      ? fletched
+      : allRows.filter(r => String(r.shaft) === prevVal);
+
+    // What-if Caliber Simulator
+    const calChoice = document.getElementById('an-caliber').value;
+    const simOd = calChoice === 'actual' ? prof.odMm : parseFloat(calChoice);
+    const activeSess = getActiveSession();
+
+    let simPts = 0;
+    displayRows.forEach(r => {
+      simPts += scoreShot(r.xMm, r.yMm, activeSess.faceKey, simOd).val;
+    });
+
+    const anCanvas = document.getElementById('analyze-canvas');
+    const anCtx = anCanvas.getContext('2d');
+    drawTargetFace(anCtx, 280, activeSess.faceKey, displayRows.map(r => ({ ...r, spot: 0 })), simOd);
+
+    // Draw master centroid & 95% confidence circle
+    if (displayRows.length >= 2) {
+      const mx = displayRows.reduce((a, b) => a + b.xMm, 0) / displayRows.length;
+      const my = displayRows.reduce((a, b) => a + b.yMm, 0) / displayRows.length;
+      const meanR = displayRows.reduce((a, b) => a + Math.hypot(b.xMm - mx, b.yMm - my), 0) / displayRows.length;
+      const face = WA_FACES[activeSess.faceKey];
+      const visibleRings = 11 - face.minRing;
+      const visibleRadiusMm = (face.diaMm / 2) * (visibleRings / 10);
+      const pxPerMm = (280 * 0.45) / visibleRadiusMm;
+
+      anCtx.beginPath();
+      anCtx.arc(140 + mx * pxPerMm, 140 + my * pxPerMm, meanR * 1.73 * pxPerMm, 0, Math.PI * 2);
+      anCtx.strokeStyle = '#38BDF8';
+      anCtx.lineWidth = 2;
+      anCtx.setLineDash([4, 3]);
+      anCtx.stroke();
+      anCtx.setLineDash([]);
+    }
+
+    document.getElementById('an-summary-line').textContent =
+      `${displayRows.length} arrows · Sim Score (${simOd}mm): ${simPts} pts`;
+
+    // Bareshaft Vector Banner
+    const bsBanner = document.getElementById('bareshaft-banner');
+    if (bareshafts.length > 0 && fletched.length > 0) {
+      const fx = fletched.reduce((a, b) => a + b.xMm, 0) / fletched.length;
+      const fy = fletched.reduce((a, b) => a + b.yMm, 0) / fletched.length;
+      const bx = bareshafts.reduce((a, b) => a + b.xMm, 0) / bareshafts.length;
+      const by = bareshafts.reduce((a, b) => a + b.yMm, 0) / bareshafts.length;
+      const dx = (bx - fx).toFixed(1);
+      const dy = (by - fy).toFixed(1);
+      bsBanner.style.display = 'block';
+      bsBanner.innerHTML = `<strong style="color:var(--amber);">Bareshaft Vector (${bareshafts.length} shots):</strong> ${Math.abs(dx)}mm ${dx >= 0 ? 'Right' : 'Left'}, ${Math.abs(dy)}mm ${dy >= 0 ? 'Low' : 'High'}`;
+    } else {
+      bsBanner.style.display = 'none';
+    }
+
+    // Compute 4 Diagnostic Engines
+    const diagList = document.getElementById('diag-list');
+    diagList.innerHTML = '';
+
+    // 1. Per-Shaft Outlier Engine
+    let d1Level = '', d1Text = 'Need at least 6 fletched arrows across multiple shafts.';
+    if (fletched.length >= 6) {
+      const mx = fletched.reduce((a, b) => a + b.xMm, 0) / fletched.length;
+      const my = fletched.reduce((a, b) => a + b.yMm, 0) / fletched.length;
+      const byShaft = {};
+      fletched.forEach(r => {
+        (byShaft[r.shaft] = byShaft[r.shaft] || []).push(r);
+      });
+      let worst = null;
+      Object.entries(byShaft).forEach(([num, arr]) => {
+        if (arr.length < 2) return;
+        const sx = arr.reduce((a, b) => a + b.xMm, 0) / arr.length;
+        const sy = arr.reduce((a, b) => a + b.yMm, 0) / arr.length;
+        const dist = Math.hypot(sx - mx, sy - my);
+        if (!worst || dist > worst.dist) {
+          worst = { num, dist, clock: getClockDirection(sx - mx, sy - my), n: arr.length };
+        }
+      });
+      if (worst && worst.dist > 16) {
+        d1Level = 'alert';
+        d1Text = `Arrow #${worst.num} offset ${worst.dist.toFixed(1)}mm @ ${worst.clock} (n=${worst.n}) — inspect point weight, nock & vane clearance.`;
+      } else if (worst) {
+        d1Text = `All shafts balanced within ${worst.dist.toFixed(1)}mm of master group center.`;
+      }
+    }
+
+    // 2. Covariance & Bimodal Split
+    let d2Level = '', d2Text = 'Need at least 6 fletched arrows to evaluate dispersion axis.';
+    if (fletched.length >= 6) {
+      const mx = fletched.reduce((a, b) => a + b.xMm, 0) / fletched.length;
+      const my = fletched.reduce((a, b) => a + b.yMm, 0) / fletched.length;
+      const sx = Math.sqrt(fletched.reduce((a, b) => a + (b.xMm - mx) ** 2, 0) / fletched.length);
+      const sy = Math.sqrt(fletched.reduce((a, b) => a + (b.yMm - my) ** 2, 0) / fletched.length);
+      if (sx > sy * 1.45 && sx > 14) {
+        d2Level = 'warn';
+        d2Text = `Horizontal spread (${sx.toFixed(1)}mm vs ${sy.toFixed(1)}mm vertical) — check plunger tension or release pluck.`;
+      } else if (sy > sx * 1.45 && sy > 14) {
+        d2Level = 'warn';
+        d2Text = `Vertical stringing (${sy.toFixed(1)}mm vs ${sx.toFixed(1)}mm horizontal) — check string-walk crawl & breathing timing.`;
+      } else {
+        d2Text = `Symmetrical dispersion (X: ${sx.toFixed(1)}mm, Y: ${sy.toFixed(1)}mm) — clean rest & plunger clearance.`;
+      }
+    }
+
+    // 3. Shot-Sequence Drift
+    let d3Level = '', d3Text = 'Need at least 3 completed ends to compare shot order.';
+    if (fletched.length >= 9) {
+      const s1 = fletched.filter(r => r.shotOrder === 0);
+      const sLast = fletched.filter(r => r.shotOrder === state.endSize - 1);
+      if (s1.length >= 2 && sLast.length >= 2) {
+        const y1 = s1.reduce((a, b) => a + b.yMm, 0) / s1.length;
+        const yL = sLast.reduce((a, b) => a + b.yMm, 0) / sLast.length;
+        const diffY = yL - y1;
+        if (Math.abs(diffY) > 12) {
+          d3Level = 'warn';
+          d3Text = `Last arrow prints ${Math.abs(diffY).toFixed(1)}mm ${diffY > 0 ? 'lower' : 'higher'} than Shot 1 — watch shoulder fatigue & shot clock.`;
+        } else {
+          d3Text = `Consistent shot-to-shot elevation across the end (ΔY: ${diffY.toFixed(1)}mm).`;
+        }
+      }
+    }
+
+    // 4. Rolling Centroid Walk
+    let d4Level = '', d4Text = 'Need at least 6 ends to monitor rolling centroid drift.';
+    if (activeSess.ends.length >= 6) {
+      const first3 = activeSess.ends.slice(0, 3).flatMap(e => e.shots);
+      const last3 = activeSess.ends.slice(-3).flatMap(e => e.shots);
+      const x1 = first3.reduce((a, b) => a + b.xMm, 0) / first3.length;
+      const y1 = first3.reduce((a, b) => a + b.yMm, 0) / first3.length;
+      const x2 = last3.reduce((a, b) => a + b.xMm, 0) / last3.length;
+      const y2 = last3.reduce((a, b) => a + b.yMm, 0) / last3.length;
+      const walk = Math.hypot(x2 - x1, y2 - y1);
+      if (walk > 14) {
+        d4Level = 'warn';
+        d4Text = `Group walked ${walk.toFixed(1)}mm @ ${getClockDirection(x2 - x1, y2 - y1)} since session start — check nocking point & anchor.`;
+      } else {
+        d4Text = `Stable POI across session (drift ${walk.toFixed(1)}mm).`;
+      }
+    }
+
+    const engines = [
+      { id: 1, title: t('d1Title'), body: d1Text, lvl: d1Level, expTitle: t('d1Title'), expBody: t('d1Explain') },
+      { id: 2, title: t('d2Title'), body: d2Text, lvl: d2Level, expTitle: t('d2Title'), expBody: t('d2Explain') },
+      { id: 3, title: t('d3Title'), body: d3Text, lvl: d3Level, expTitle: t('d3Title'), expBody: t('d3Explain') },
+      { id: 4, title: t('d4Title'), body: d4Text, lvl: d4Level, expTitle: t('d4Title'), expBody: t('d4Explain') }
+    ];
+
+    engines.forEach(eng => {
+      const div = document.createElement('div');
+      div.className = `diag-card ${eng.lvl}`;
+      div.innerHTML = `
+        <div class="diag-hdr">
+          <span>${eng.title}</span>
+          <span class="info-badge">?</span>
+        </div>
+        <div class="diag-body">${eng.body}</div>
+      `;
+      div.onclick = () => openModal(eng.expTitle, eng.expBody, [{ label: t('close'), cls: 'btn-primary' }]);
+      diagList.appendChild(div);
+    });
+  }
+
+  ['an-scope', 'an-shaft', 'an-caliber'].forEach(id => {
+    document.getElementById(id).addEventListener('change', renderAnalyzeView);
+  });
+
+  // Coach Diagnostic PNG Export
+  document.getElementById('btn-coach-card').addEventListener('click', () => {
+    const src = document.getElementById('analyze-canvas');
+    const out = document.createElement('canvas');
+    out.width = 420;
+    out.height = 460;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#0B1120';
+    ctx.fillRect(0, 0, 420, 460);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(`ArrowLab Coach Card · ${getActiveProfile().name}`, 20, 32);
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '13px sans-serif';
+    ctx.fillText(document.getElementById('an-summary-line').textContent, 20, 54);
+    ctx.drawImage(src, 70, 72, 280, 280);
+
+    const cards = Array.from(document.querySelectorAll('#diag-list .diag-body')).map(el => el.textContent);
+    ctx.fillStyle = '#CBD5E1';
+    ctx.font = '11px sans-serif';
+    cards.slice(0, 3).forEach((line, idx) => {
+      ctx.fillText(line.slice(0, 66), 20, 380 + idx * 22);
+    });
+
+    const a = document.createElement('a');
+    a.href = out.toDataURL('image/png');
+    a.download = `ArrowLab_CoachCard_${new Date().toISOString().slice(0,10)}.png`;
+    a.click();
+  });
+
+  // AUTO QUIVER OPTIMIZER (Exact Combinatorial Search)
+  function combinations(arr, k) {
+    const res = [];
+    function helper(start, combo) {
+      if (combo.length === k) { res.push([...combo]); return; }
+      for (let i = start; i <= arr.length - (k - combo.length); i++) {
+        combo.push(arr[i]);
+        helper(i + 1, combo);
+        combo.pop();
+      }
+    }
+    helper(0, []);
+    return res;
+  }
+
+  function renderOptimizerView() {
+    const k = parseInt(document.getElementById('opt-k').value, 10);
+    const minEnds = parseInt(document.getElementById('opt-min-ends').value, 10);
+    const prof = getActiveProfile();
+    const activeSess = getActiveSession();
+
+    // Gather matching fletched shots across all sessions with same face & distance
+    const matchingSessions = state.sessions.filter(s => s.faceKey === activeSess.faceKey && s.distanceM === activeSess.distanceM);
+    const byShaft = {};
+    matchingSessions.forEach(sess => {
+      sess.ends.forEach(end => {
+        if (end.warmup) return;
+        end.shots.forEach(sh => {
+          const meta = prof.shafts.find(x => x.num === sh.shaft);
+          if (!meta || meta.bareshaft || end.endIndex <= meta.resetAfterEnd) return;
+          (byShaft[sh.shaft] = byShaft[sh.shaft] || []).push(sh);
+        });
+      });
+    });
+
+    const eligible = Object.entries(byShaft)
+      .filter(([, shots]) => shots.length >= minEnds)
+      .map(([num, shots]) => {
+        const cx = shots.reduce((a, b) => a + b.xMm, 0) / shots.length;
+        const cy = shots.reduce((a, b) => a + b.yMm, 0) / shots.length;
+        return { num: Number(num), shots, cx, cy };
+      });
+
+    const container = document.getElementById('opt-results');
+    if (eligible.length < k) {
+      container.innerHTML = `<div class="card"><div style="color:var(--muted);font-size:13px;">Need at least <strong>${k}</strong> fletched shafts with <strong>${minEnds}+</strong> logged arrows each on ${WA_FACES[activeSess.faceKey].name} (${activeSess.distanceM}m). Currently eligible: <strong>${eligible.length}</strong> shafts.</div></div>`;
+      return;
+    }
+
+    const combos = combinations(eligible, k);
+    let best = null;
+
+    combos.forEach(combo => {
+      const pooled = combo.flatMap(c => c.shots);
+      const px = pooled.reduce((a, b) => a + b.xMm, 0) / pooled.length;
+      const py = pooled.reduce((a, b) => a + b.yMm, 0) / pooled.length;
+      const meanR = pooled.reduce((a, b) => a + Math.hypot(b.xMm - px, b.yMm - py), 0) / pooled.length;
+
+      // Anti-cancellation penalty: max pairwise centroid separation
+      let maxPairDist = 0;
+      for (let i = 0; i < combo.length; i++) {
+        for (let j = i + 1; j < combo.length; j++) {
+          const d = Math.hypot(combo[i].cx - combo[j].cx, combo[i].cy - combo[j].cy);
+          if (d > maxPairDist) maxPairDist = d;
+        }
+      }
+      const objective = meanR + maxPairDist * 0.35;
+      if (!best || objective < best.objective) {
+        best = { combo, px, py, meanR, maxPairDist, objective };
+      }
+    });
+
+    const allPooled = eligible.flatMap(c => c.shots);
+    const allMx = allPooled.reduce((a, b) => a + b.xMm, 0) / allPooled.length;
+    const allMy = allPooled.reduce((a, b) => a + b.yMm, 0) / allPooled.length;
+    const allMeanR = allPooled.reduce((a, b) => a + Math.hypot(b.xMm - allMx, b.yMm - allMy), 0) / allPooled.length;
+    const pctTighter = Math.max(0, Math.round((1 - best.meanR / allMeanR) * 100));
+
+    const chosenNums = best.combo.map(c => c.num).sort((a, b) => a - b);
+    const remaining = eligible
+      .filter(c => !chosenNums.includes(c.num))
+      .map(c => ({ ...c, distToSet: Math.hypot(c.cx - best.px, c.cy - best.py) }))
+      .sort((a, b) => a.distToSet - b.distToSet);
+
+    const spares = remaining.slice(0, 2);
+    const bench = remaining.slice(2);
+
+    container.innerHTML = `
+      <div class="card" style="border-color:var(--emerald);">
+        <div class="card-title"><span style="color:var(--emerald);">Primary Tournament Set (Top ${k})</span><span>-${pctTighter}% Radius</span></div>
+        <div style="font-size:20px;font-weight:800;margin:6px 0;color:var(--text);">
+          ${chosenNums.map(n => `#${n}`).join('  ')}
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+          Mean Group Radius: <strong>${best.meanR.toFixed(1)}mm</strong> (vs ${allMeanR.toFixed(1)}mm full quiver) · Max POI spread: ${best.maxPairDist.toFixed(1)}mm
+        </div>
+        <button class="btn btn-emerald" style="width:100%;" id="btn-apply-opt-set">Load Recommended Set into Plot</button>
+      </div>
+      <div class="card">
+        <div class="card-title">Matched Tournament Spares</div>
+        <div style="font-size:13px;">
+          ${spares.length ? spares.map(s => `<div><strong>#${s.num}</strong> — ${s.distToSet.toFixed(1)}mm from primary set POI</div>`).join('') : '<span style="color:var(--muted);">None available</span>'}
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Practice / Tuning Bench</div>
+        <div style="font-size:12px;color:var(--muted);">
+          ${bench.length ? bench.map(b => `<div>#${b.num} — POI offset ${b.distToSet.toFixed(1)}mm (${getClockDirection(b.cx - best.px, b.cy - best.py)})</div>`).join('') : 'No benched shafts'}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-apply-opt-set').onclick = () => {
+      prof.shafts.forEach(s => {
+        s.active = chosenNums.includes(s.num);
+      });
+      syncCurrentSlots(true);
+      saveState();
+      switchTab('plot');
+      showToast(`Active quiver set to ${chosenNums.map(n => '#' + n).join(', ')}`);
+    };
+  }
+
+  document.getElementById('opt-k').addEventListener('change', renderOptimizerView);
+  document.getElementById('opt-min-ends').addEventListener('change', renderOptimizerView);
+
+  // Tab Navigation Delegation
+  function switchTab(tabName) {
+    state.activeTab = tabName;
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + tabName).classList.add('active');
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tabName);
+    });
+    if (tabName === 'plot') resizePlotCanvas();
+    if (tabName === 'setup') renderSetupView();
+    if (tabName === 'scores') renderScoresView();
+    if (tabName === 'analyze') renderAnalyzeView();
+    if (tabName === 'optimizer') renderOptimizerView();
+  }
+
+  document.querySelector('nav.bottom-nav').addEventListener('click', e => {
+    const btn = e.target.closest('.nav-btn');
+    if (!btn) return;
+    switchTab(btn.dataset.tab);
+  });
+
+  window.addEventListener('resize', () => {
+    if (state.activeTab === 'plot') resizePlotCanvas();
+  });
+
+  // Register Service Worker when served over HTTP/HTTPS (GitHub Pages)
+  if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  // Boot
+  checkUrlBridge();
+  syncCurrentSlots(false);
+  applyTranslations();
+  switchTab('plot');
+})();
+</script>
+</body>
+</html>
